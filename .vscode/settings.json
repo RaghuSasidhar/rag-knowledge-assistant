@@ -1,0 +1,9 @@
+{
+    "chat.tools.terminal.autoApprove": {
+        "openfiles": true,
+        "/^python -m uvicorn --help \\| findstr /I \"reload\"$/": {
+            "approve": true,
+            "matchCommandLine": true
+        }
+    }
+}

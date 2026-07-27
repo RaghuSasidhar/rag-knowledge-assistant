@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AETHER | RAG Knowledge Copilot</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Ambient glowing backgrounds -->
+    <div class="glow-bg glow-purple"></div>
+    <div class="glow-bg glow-blue"></div>
+
+    <div class="app-container">
+        <!-- Sidebar Panel -->
+        <aside class="sidebar">
+            <div class="brand-section">
+                <div class="brand-logo">
+                    <i data-lucide="brain-circuit"></i>
+                </div>
+                <div class="brand-text">
+                    <h1>AETHER</h1>
+                    <span>Knowledge Copilot</span>
+                </div>
+            </div>
+
+            <!-- Scrollable Sidebar Content -->
+            <div class="sidebar-content">
+                
+                <!-- Section 1: LLM Engine Configuration -->
+                <div class="sidebar-card collapsible-card open" id="settings-card">
+                    <div class="card-header" onclick="toggleCard('settings-card')">
+                        <h3><i data-lucide="sliders"></i> LLM Configuration</h3>
+                        <i data-lucide="chevron-down" class="chevron-icon"></i>
+                    </div>
+                    <div class="card-body">
+                        <div class="input-group">
+                            <label for="llm-provider">Provider</label>
+                            <select id="llm-provider" onchange="onProviderChange()">
+                                <option value="hf_api">Hugging Face API (Serverless)</option>
+                                <option value="local_hf">Local Offline Model (CPU)</option>
+                                <option value="gemini">Google Gemini API</option>
+                                <option value="openai">OpenAI API</option>
+                                <option value="ollama">Local Ollama</option>
+                            </select>
+                        </div>
+
+                        <div class="input-group" id="api-key-group">
+                            <label for="api-key" id="api-key-label">API Token / Key</label>
+                            <div class="password-wrapper">
+                                <input type="password" id="api-key" placeholder="Enter API Key">
+                                <button type="button" class="btn-icon" onclick="togglePasswordVisibility('api-key')">
+                                    <i data-lucide="eye" id="api-key-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="input-group" id="model-name-group">
+                            <label for="model-name">Model Identifier</label>
+                            <input type="text" id="model-name" placeholder="e.g. gpt-4o-mini">
+                            <span class="input-helper" id="model-helper">Default model will be used if left blank.</span>
+                        </div>
+
+                        <div class="input-group hidden" id="ollama-url-group">
+                            <label for="ollama-url">Ollama Base URL</label>
+                            <input type="text" id="ollama-url" value="http://localhost:11434">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 2: Document Upload Ingestion -->
+                <div class="sidebar-card collapsible-card open" id="upload-card">
+                    <div class="card-header" onclick="toggleCard('upload-card')">
+                        <h3><i data-lucide="upload-cloud"></i> Document Ingestion</h3>
+                        <i data-lucide="chevron-down" class="chevron-icon"></i>
+                    </div>
+                    <div class="card-body">
+                        <div class="dropzone" id="dropzone" onclick="triggerFileSelect()">
+                            <i data-lucide="file-up" class="dropzone-icon"></i>
+                            <p class="dropzone-text">Drag & drop files or <span>browse</span></p>
+                            <span class="dropzone-formats">PDF, DOCX, TXT (Max 15MB)</span>
+                            <input type="file" id="file-input" class="hidden" accept=".pdf,.docx,.txt" onchange="handleFileSelect(event)">
+                        </div>
+                        
+                        <!-- Uploading progress log -->
+                        <div class="upload-progress-container hidden" id="upload-progress-container">
+                            <div class="progress-info">
+                                <span class="progress-filename" id="progress-filename">filename.pdf</span>
+                                <span class="progress-status" id="progress-status">Uploading...</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-bar-fill" id="progress-bar-fill" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section 3: Knowledge Base Inventory -->
+                <div class="sidebar-card collapsible-card open" id="inventory-card">
+                    <div class="card-header" onclick="toggleCard('inventory-card')">
+                        <h3><i data-lucide="database"></i> Knowledge Base</h3>
+                        <span class="badge" id="doc-count">0 files</span>
+                        <i data-lucide="chevron-down" class="chevron-icon"></i>
+                    </div>
+                    <div class="card-body">
+                        <ul class="document-list" id="document-list">
+                            <!-- Populated dynamically via JS -->
+                            <li class="empty-list-msg">No files indexed yet</li>
+                        </ul>
+                        <button class="btn btn-secondary btn-full-width btn-danger mt-3" onclick="clearKnowledgeBase()">
+                            <i data-lucide="trash-2"></i> Reset Database
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- Main Chat Area -->
+        <main class="main-content">
+            <!-- App Header Bar -->
+            <header class="app-header">
+                <button class="mobile-toggle-btn" onclick="toggleSidebar()">
+                    <i data-lucide="menu"></i>
+                </button>
+                <div class="header-status">
+                    <span class="status-indicator online"></span>
+                    <span id="status-text">Ready</span>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-icon-only" onclick="showSystemPromptInfo()" title="Help Guide">
+                        <i data-lucide="help-circle"></i>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Chat Message Feed -->
+            <div class="chat-container" id="chat-container">
+                
+                <!-- Initial Welcome Screen -->
+                <div class="welcome-screen" id="welcome-screen">
+                    <div class="welcome-header animate-fade-in">
+                        <div class="welcome-icon">
+                            <i data-lucide="sparkles"></i>
+                        </div>
+                        <h2>Ask your Knowledge Base anything</h2>
+                        <p>Upload your research papers, design docs, meeting notes, or text files in the sidebar. We'll chunk, embed, and store them locally so you can chat with them securely.</p>
+                    </div>
+
+                    <div class="starter-grid animate-slide-up">
+                        <div class="starter-card" onclick="useStarterPrompt('Summarize the key points of the uploaded documents.')">
+                            <i data-lucide="file-text"></i>
+                            <h4>Summarize Documents</h4>
+                            <p>Get a high-level list of takeaways and key terms from your files.</p>
+                        </div>
+                        <div class="starter-card" onclick="useStarterPrompt('What are the main arguments or findings in these documents?')">
+                            <i data-lucide="microscope"></i>
+                            <h4>Analyze Findings</h4>
+                            <p>Identify arguments, conclusions, or research results.</p>
+                        </div>
+                        <div class="starter-card" onclick="useStarterPrompt('Find any action items, deadlines, or deliverables mentioned.')">
+                            <i data-lucide="check-square"></i>
+                            <h4>Extract Tasks</h4>
+                            <p>Locate task descriptions, deadlines, and project roles.</p>
+                        </div>
+                        <div class="starter-card" onclick="useStarterPrompt('Compare the information across the different files uploaded.')">
+                            <i data-lucide="git-compare"></i>
+                            <h4>Cross-Compare</h4>
+                            <p>Compare claims, dates, or details across multiple sources.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Floating Input Command Bar -->
+            <footer class="chat-input-area">
+                <div class="input-wrapper">
+                    <textarea id="chat-input" placeholder="Ask a question about your documents..." rows="1" oninput="autoGrowTextarea(this)" onkeydown="handleInputKeydown(event)"></textarea>
+                    <div class="input-actions">
+                        <button class="btn btn-primary" id="send-btn" onclick="submitQuery()">
+                            <span>Send Query</span>
+                            <i data-lucide="arrow-up"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="input-footer">
+                    <span>Aether executes offline-first vector search via local sentence embeddings.</span>
+                </div>
+            </footer>
+        </main>
+    </div>
+
+    <!-- Info Modal -->
+    <div class="modal-overlay hidden" id="info-modal" onclick="closeModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2>RAG Pipeline System Guide</h2>
+                <button class="btn-close" onclick="closeModal()"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <h3>How It Works</h3>
+                <ol>
+                    <li><strong>Ingestion:</strong> When you upload a file, the Python backend extracts the raw text (supporting PDF, DOCX, TXT).</li>
+                    <li><strong>Chunking:</strong> The text is split into chunks of 600 characters with an 80-character overlap using LangChain's <code>RecursiveCharacterTextSplitter</code> to keep contextual boundaries.</li>
+                    <li><strong>Embeddings:</strong> Chunks are converted into 384-dimensional dense vectors using a local <code>all-MiniLM-L6-v2</code> Transformer running on your CPU.</li>
+                    <li><strong>Vector Store:</strong> Vectors are stored in a local <code>FAISS</code> index folder on disk.</li>
+                    <li><strong>Retrieval & QA:</strong> When you ask a question, we compute its vector, pull the top 4 most relevant chunks, and inject them into the LLM system prompt to synthesize a facts-only answer.</li>
+                </ol>
+                <div class="alert-info">
+                    <i data-lucide="info"></i>
+                    <p>Change your LLM settings anytime in the sidebar. Keys are stored safely in your browser's local storage.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Javascript Logic -->
+    <script src="app.js"></script>
+</body>
+</html>
